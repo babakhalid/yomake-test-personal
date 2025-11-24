@@ -2,30 +2,30 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 
 const CANVAS_WIDTH = 600;
 const CANVAS_HEIGHT = 400;
-const PADDLE_WIDTH = 10;
-const PADDLE_HEIGHT = 80;
-const BALL_SIZE = 10;
-
-type Position = { x: number; y: number };
-type Velocity = { dx: number; dy: number };
+const PADDLE_WIDTH = 8;
+const PADDLE_HEIGHT = 70;
+const BALL_SIZE = 8;
+const WINNING_SCORE = 5;
 
 export default function Pong() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [score, setScore] = useState({ player: 0, computer: 0 });
+  const [gameOver, setGameOver] = useState(false);
+  const [winner, setWinner] = useState<'player' | 'computer' | null>(null);
 
   const gameState = useRef({
     playerPaddle: { x: 20, y: CANVAS_HEIGHT / 2 - PADDLE_HEIGHT / 2 },
-    computerPaddle: { x: CANVAS_WIDTH - 30, y: CANVAS_HEIGHT / 2 - PADDLE_HEIGHT / 2 },
+    computerPaddle: { x: CANVAS_WIDTH - 28, y: CANVAS_HEIGHT / 2 - PADDLE_HEIGHT / 2 },
     ball: { x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 },
-    ballVelocity: { dx: 3, dy: 3 },
+    ballVelocity: { dx: 4, dy: 4 },
   });
 
   const resetBall = useCallback(() => {
     gameState.current.ball = { x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 };
     gameState.current.ballVelocity = {
-      dx: (Math.random() > 0.5 ? 1 : -1) * 3,
-      dy: (Math.random() > 0.5 ? 1 : -1) * 3,
+      dx: (Math.random() > 0.5 ? 1 : -1) * 4,
+      dy: (Math.random() > 0.5 ? 1 : -1) * 4,
     };
   }, []);
 
@@ -44,26 +44,32 @@ export default function Pong() {
     // Ball collision with player paddle
     if (
       ball.x <= playerPaddle.x + PADDLE_WIDTH &&
+      ball.x >= playerPaddle.x &&
       ball.y >= playerPaddle.y &&
       ball.y <= playerPaddle.y + PADDLE_HEIGHT
     ) {
-      ballVelocity.dx = Math.abs(ballVelocity.dx);
+      ballVelocity.dx = Math.abs(ballVelocity.dx) * 1.05;
+      const hitPos = (ball.y - playerPaddle.y) / PADDLE_HEIGHT;
+      ballVelocity.dy = (hitPos - 0.5) * 8;
     }
 
     // Ball collision with computer paddle
     if (
       ball.x >= computerPaddle.x - BALL_SIZE &&
+      ball.x <= computerPaddle.x + PADDLE_WIDTH &&
       ball.y >= computerPaddle.y &&
       ball.y <= computerPaddle.y + PADDLE_HEIGHT
     ) {
-      ballVelocity.dx = -Math.abs(ballVelocity.dx);
+      ballVelocity.dx = -Math.abs(ballVelocity.dx) * 1.05;
+      const hitPos = (ball.y - computerPaddle.y) / PADDLE_HEIGHT;
+      ballVelocity.dy = (hitPos - 0.5) * 8;
     }
 
-    // Simple AI for computer paddle
-    if (ball.y < computerPaddle.y + PADDLE_HEIGHT / 2) {
-      computerPaddle.y -= 2;
-    } else if (ball.y > computerPaddle.y + PADDLE_HEIGHT / 2) {
-      computerPaddle.y += 2;
+    // AI for computer paddle
+    const computerCenter = computerPaddle.y + PADDLE_HEIGHT / 2;
+    const diff = ball.y - computerCenter;
+    if (Math.abs(diff) > 5) {
+      computerPaddle.y += diff > 0 ? 3 : -3;
     }
 
     // Keep computer paddle in bounds
@@ -71,10 +77,26 @@ export default function Pong() {
 
     // Score points
     if (ball.x < 0) {
-      setScore((prev) => ({ ...prev, computer: prev.computer + 1 }));
+      setScore((prev) => {
+        const newScore = { ...prev, computer: prev.computer + 1 };
+        if (newScore.computer >= WINNING_SCORE) {
+          setGameOver(true);
+          setWinner('computer');
+          setIsPlaying(false);
+        }
+        return newScore;
+      });
       resetBall();
     } else if (ball.x > CANVAS_WIDTH) {
-      setScore((prev) => ({ ...prev, player: prev.player + 1 }));
+      setScore((prev) => {
+        const newScore = { ...prev, player: prev.player + 1 };
+        if (newScore.player >= WINNING_SCORE) {
+          setGameOver(true);
+          setWinner('player');
+          setIsPlaying(false);
+        }
+        return newScore;
+      });
       resetBall();
     }
 
@@ -86,12 +108,12 @@ export default function Pong() {
     if (!ctx) return;
 
     // Clear canvas
-    ctx.fillStyle = 'black';
+    ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
     // Draw center line
-    ctx.strokeStyle = 'white';
-    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = '#1a1a1a';
+    ctx.setLineDash([10, 10]);
     ctx.beginPath();
     ctx.moveTo(CANVAS_WIDTH / 2, 0);
     ctx.lineTo(CANVAS_WIDTH / 2, CANVAS_HEIGHT);
@@ -99,24 +121,27 @@ export default function Pong() {
     ctx.setLineDash([]);
 
     // Draw paddles
-    ctx.fillStyle = 'white';
+    ctx.fillStyle = '#fff';
     ctx.fillRect(playerPaddle.x, playerPaddle.y, PADDLE_WIDTH, PADDLE_HEIGHT);
     ctx.fillRect(computerPaddle.x, computerPaddle.y, PADDLE_WIDTH, PADDLE_HEIGHT);
 
-    // Draw ball
+    // Draw ball with glow effect
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = '#fff';
     ctx.fillRect(ball.x, ball.y, BALL_SIZE, BALL_SIZE);
+    ctx.shadowBlur = 0;
   }, [resetBall]);
 
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || gameOver) return;
 
     const interval = setInterval(gameLoop, 1000 / 60);
     return () => clearInterval(interval);
-  }, [isPlaying, gameLoop]);
+  }, [isPlaying, gameLoop, gameOver]);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
-      if (!canvasRef.current || !isPlaying) return;
+      if (!canvasRef.current || !isPlaying || gameOver) return;
 
       const rect = canvasRef.current.getBoundingClientRect();
       const mouseY = e.clientY - rect.top;
@@ -128,7 +153,7 @@ export default function Pong() {
 
     window.addEventListener('mousemove', handleMouseMove);
     return () => window.removeEventListener('mousemove', handleMouseMove);
-  }, [isPlaying]);
+  }, [isPlaying, gameOver]);
 
   const startGame = () => {
     resetBall();
@@ -137,42 +162,102 @@ export default function Pong() {
 
   const resetGame = () => {
     setScore({ player: 0, computer: 0 });
+    setGameOver(false);
+    setWinner(null);
     resetBall();
+    gameState.current.playerPaddle.y = CANVAS_HEIGHT / 2 - PADDLE_HEIGHT / 2;
+    gameState.current.computerPaddle.y = CANVAS_HEIGHT / 2 - PADDLE_HEIGHT / 2;
     setIsPlaying(false);
   };
 
   return (
     <div className="game-container">
-      <h2>Pong</h2>
       <div className="game-info">
-        <p>
-          Score - You: {score.player} | Computer: {score.computer}
-        </p>
-        <p>Move your mouse to control the paddle</p>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '3rem' }}>
+          <div>
+            <p>You</p>
+            <p className="score">{score.player}</p>
+          </div>
+          <div style={{ alignSelf: 'center', color: '#333', fontSize: '0.7rem', letterSpacing: '2px' }}>
+            FIRST TO {WINNING_SCORE}
+          </div>
+          <div>
+            <p>CPU</p>
+            <p className="score">{score.computer}</p>
+          </div>
+        </div>
       </div>
 
-      <canvas
-        ref={canvasRef}
-        width={CANVAS_WIDTH}
-        height={CANVAS_HEIGHT}
-        style={{
-          border: '2px solid white',
-          display: 'block',
-          margin: '20px auto',
-        }}
-      />
+      <div style={{ position: 'relative', margin: '0 auto', width: 'fit-content' }}>
+        <canvas
+          ref={canvasRef}
+          width={CANVAS_WIDTH}
+          height={CANVAS_HEIGHT}
+          className="game-canvas"
+          style={{ border: '1px solid #1a1a1a' }}
+        />
 
-      {!isPlaying && (
-        <button onClick={startGame} className="game-button">
-          Start Game
-        </button>
-      )}
+        {/* Game Over Overlay */}
+        {gameOver && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              backgroundColor: 'rgba(0, 0, 0, 0.95)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '1rem',
+              border: '1px solid #1a1a1a',
+            }}
+          >
+            <p
+              style={{
+                fontSize: '0.8rem',
+                letterSpacing: '3px',
+                textTransform: 'uppercase',
+                color: winner === 'player' ? '#fff' : '#666',
+              }}
+            >
+              {winner === 'player' ? 'You Win' : 'CPU Wins'}
+            </p>
+            <p style={{ fontSize: '2rem', fontWeight: '200', color: '#fff' }}>
+              {score.player} - {score.computer}
+            </p>
+          </div>
+        )}
 
-      {isPlaying && (
-        <button onClick={resetGame} className="game-button">
-          Reset Game
-        </button>
-      )}
+        {/* Start Overlay */}
+        {!isPlaying && !gameOver && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              backgroundColor: 'rgba(0, 0, 0, 0.8)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              border: '1px solid #1a1a1a',
+            }}
+          >
+            <p
+              style={{
+                fontSize: '0.7rem',
+                letterSpacing: '3px',
+                textTransform: 'uppercase',
+                color: '#666',
+              }}
+            >
+              Move mouse to control paddle
+            </p>
+          </div>
+        )}
+      </div>
+
+      <button onClick={gameOver ? resetGame : startGame} className="game-button">
+        {gameOver ? 'Play Again' : isPlaying ? 'Playing...' : 'Start Game'}
+      </button>
     </div>
   );
 }

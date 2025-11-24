@@ -6,6 +6,10 @@ import TicTacToe from './games/TicTacToe';
 import Game2048 from './games/Game2048';
 import MemoryCard from './games/MemoryCard';
 import Pong from './games/Pong';
+import Breakout from './games/Breakout';
+import Tetris from './games/Tetris';
+import Minesweeper from './games/Minesweeper';
+import FlappyBird from './games/FlappyBird';
 import './App.css';
 
 type Game = {
@@ -19,32 +23,56 @@ const games: Game[] = [
   {
     id: 'snake',
     name: 'Snake',
-    description: 'Classic snake game - eat food and grow longer!',
+    description: 'Navigate and grow your snake',
     component: Snake,
   },
   {
-    id: 'tictactoe',
-    name: 'Tic Tac Toe',
-    description: 'Get three in a row to win!',
-    component: TicTacToe,
+    id: 'tetris',
+    name: 'Tetris',
+    description: 'Stack blocks, clear lines',
+    component: Tetris,
   },
   {
     id: '2048',
     name: '2048',
-    description: 'Combine tiles to reach 2048!',
+    description: 'Combine tiles to reach 2048',
     component: Game2048,
-  },
-  {
-    id: 'memory',
-    name: 'Memory Card',
-    description: 'Match all the pairs!',
-    component: MemoryCard,
   },
   {
     id: 'pong',
     name: 'Pong',
-    description: 'Classic arcade game - beat the computer!',
+    description: 'Classic paddle arcade game',
     component: Pong,
+  },
+  {
+    id: 'breakout',
+    name: 'Breakout',
+    description: 'Destroy all the bricks',
+    component: Breakout,
+  },
+  {
+    id: 'flappy',
+    name: 'Flappy Bird',
+    description: 'Fly through the obstacles',
+    component: FlappyBird,
+  },
+  {
+    id: 'minesweeper',
+    name: 'Minesweeper',
+    description: 'Clear the minefield safely',
+    component: Minesweeper,
+  },
+  {
+    id: 'memory',
+    name: 'Memory',
+    description: 'Match all the pairs',
+    component: MemoryCard,
+  },
+  {
+    id: 'tictactoe',
+    name: 'Tic Tac Toe',
+    description: 'Get three in a row',
+    component: TicTacToe,
   },
 ];
 
@@ -55,7 +83,7 @@ function App() {
     <div className="app">
       <header className="header">
         <h1>Vibe Games</h1>
-        <p className="subtitle">Play while you wait for your code to be generated</p>
+        <p className="subtitle">Classic games, minimal design</p>
       </header>
 
       <main className="game-grid">
@@ -69,7 +97,7 @@ function App() {
               <button className="game-card">
                 <h2>{game.name}</h2>
                 <p>{game.description}</p>
-                <span className="play-button">Play Now →</span>
+                <span className="play-button">Play</span>
               </button>
             </Dialog.Trigger>
 
@@ -95,7 +123,7 @@ function App() {
       </main>
 
       <footer className="footer">
-        <p>Select a game to start playing</p>
+        <p>Select a game to begin</p>
       </footer>
     </div>
   );

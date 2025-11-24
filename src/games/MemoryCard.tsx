@@ -7,11 +7,11 @@ type Card = {
   isMatched: boolean;
 };
 
-const CARD_VALUES = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+const SYMBOLS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 
 const createDeck = (): Card[] => {
   const deck: Card[] = [];
-  CARD_VALUES.forEach((value, index) => {
+  SYMBOLS.forEach((value, index) => {
     deck.push({
       id: index * 2,
       value,
@@ -33,6 +33,7 @@ export default function MemoryCard() {
   const [flippedCards, setFlippedCards] = useState<number[]>([]);
   const [moves, setMoves] = useState(0);
   const [matchedPairs, setMatchedPairs] = useState(0);
+  const [bestMoves, setBestMoves] = useState<number | null>(null);
 
   useEffect(() => {
     if (flippedCards.length === 2) {
@@ -51,7 +52,7 @@ export default function MemoryCard() {
           );
           setMatchedPairs((prev) => prev + 1);
           setFlippedCards([]);
-        }, 500);
+        }, 400);
       } else {
         setTimeout(() => {
           setCards((prev) =>
@@ -62,7 +63,7 @@ export default function MemoryCard() {
             )
           );
           setFlippedCards([]);
-        }, 1000);
+        }, 800);
       }
     }
   }, [flippedCards, cards]);
@@ -81,29 +82,49 @@ export default function MemoryCard() {
   };
 
   const resetGame = () => {
+    if (matchedPairs === SYMBOLS.length) {
+      setBestMoves((prev) => (prev === null ? moves : Math.min(prev, moves)));
+    }
     setCards(createDeck());
     setFlippedCards([]);
     setMoves(0);
     setMatchedPairs(0);
   };
 
-  const isGameWon = matchedPairs === CARD_VALUES.length;
+  const isGameWon = matchedPairs === SYMBOLS.length;
 
   return (
     <div className="game-container">
-      <h2>Memory Card Game</h2>
       <div className="game-info">
-        <p>Moves: {moves}</p>
-        <p>Pairs Found: {matchedPairs}/{CARD_VALUES.length}</p>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '2rem' }}>
+          <div>
+            <p>Moves</p>
+            <p className="score">{moves}</p>
+          </div>
+          <div>
+            <p>Pairs</p>
+            <p className="score">{matchedPairs}/{SYMBOLS.length}</p>
+          </div>
+          {bestMoves !== null && (
+            <div>
+              <p>Best</p>
+              <p className="score">{bestMoves}</p>
+            </div>
+          )}
+        </div>
       </div>
 
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(4, 80px)',
-          gap: '10px',
-          margin: '20px auto',
+          gridTemplateColumns: 'repeat(4, 70px)',
+          gap: '8px',
+          margin: '0 auto',
           width: 'fit-content',
+          padding: '8px',
+          background: '#0a0a0a',
+          border: '1px solid #1a1a1a',
+          position: 'relative',
         }}
       >
         {cards.map((card) => (
@@ -111,41 +132,104 @@ export default function MemoryCard() {
             key={card.id}
             onClick={() => handleCardClick(card.id)}
             style={{
-              width: '80px',
-              height: '80px',
-              backgroundColor: card.isFlipped || card.isMatched ? 'white' : '#333',
-              color: 'black',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '32px',
-              fontWeight: 'bold',
-              border: '2px solid white',
+              width: '70px',
+              height: '70px',
+              perspective: '1000px',
               cursor: card.isFlipped || card.isMatched ? 'default' : 'pointer',
-              transition: 'background-color 0.3s',
             }}
           >
-            {(card.isFlipped || card.isMatched) && card.value}
+            <div
+              style={{
+                width: '100%',
+                height: '100%',
+                position: 'relative',
+                transformStyle: 'preserve-3d',
+                transition: 'transform 0.4s ease',
+                transform: card.isFlipped || card.isMatched ? 'rotateY(180deg)' : 'rotateY(0)',
+              }}
+            >
+              {/* Back of card */}
+              <div
+                style={{
+                  position: 'absolute',
+                  width: '100%',
+                  height: '100%',
+                  backfaceVisibility: 'hidden',
+                  backgroundColor: '#111',
+                  border: '1px solid #222',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <div
+                  style={{
+                    width: '30px',
+                    height: '30px',
+                    border: '1px solid #333',
+                    transform: 'rotate(45deg)',
+                  }}
+                />
+              </div>
+
+              {/* Front of card */}
+              <div
+                style={{
+                  position: 'absolute',
+                  width: '100%',
+                  height: '100%',
+                  backfaceVisibility: 'hidden',
+                  transform: 'rotateY(180deg)',
+                  backgroundColor: card.isMatched ? '#1a1a1a' : '#fff',
+                  color: card.isMatched ? '#444' : '#000',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1rem',
+                  fontWeight: '200',
+                  letterSpacing: '1px',
+                }}
+              >
+                {card.value}
+              </div>
+            </div>
           </div>
         ))}
+
+        {/* Win Overlay */}
+        {isGameWon && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              backgroundColor: 'rgba(0, 0, 0, 0.95)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '1rem',
+            }}
+          >
+            <p
+              style={{
+                fontSize: '0.8rem',
+                letterSpacing: '3px',
+                textTransform: 'uppercase',
+                color: '#fff',
+              }}
+            >
+              Complete
+            </p>
+            <p style={{ fontSize: '2rem', fontWeight: '200', color: '#fff' }}>
+              {moves} moves
+            </p>
+          </div>
+        )}
       </div>
 
-      {isGameWon && (
-        <div>
-          <p style={{ color: 'white', textAlign: 'center' }}>
-            You Won in {moves} moves!
-          </p>
-          <button onClick={resetGame} className="game-button">
-            Play Again
-          </button>
-        </div>
-      )}
-
-      {!isGameWon && (
-        <button onClick={resetGame} className="game-button">
-          Reset Game
-        </button>
-      )}
+      <button onClick={resetGame} className="game-button">
+        {isGameWon ? 'Play Again' : 'New Game'}
+      </button>
     </div>
   );
 }

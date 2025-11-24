@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 type Board = number[][];
 
 const GRID_SIZE = 4;
+const CELL_SIZE = 80;
 
 const createEmptyBoard = (): Board => {
   return Array(GRID_SIZE)
@@ -56,7 +57,9 @@ const slide = (row: number[]): { row: number[]; score: number } => {
 export default function Game2048() {
   const [board, setBoard] = useState<Board>(initializeBoard());
   const [score, setScore] = useState(0);
+  const [bestScore, setBestScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
+  const [won, setWon] = useState(false);
 
   const move = useCallback(
     (direction: 'up' | 'down' | 'left' | 'right'): boolean => {
@@ -105,13 +108,21 @@ export default function Game2048() {
       if (moved) {
         newBoard = addRandomTile(newBoard);
         setBoard(newBoard);
-        setScore((prev) => prev + totalScore);
+        const newScore = score + totalScore;
+        setScore(newScore);
+        setBestScore((prev) => Math.max(prev, newScore));
+
+        // Check for 2048
+        if (!won && newBoard.some((row) => row.includes(2048))) {
+          setWon(true);
+        }
+
         return true;
       }
 
       return false;
     },
-    [board]
+    [board, score, won]
   );
 
   const checkGameOver = useCallback((): boolean => {
@@ -162,83 +173,113 @@ export default function Game2048() {
     setBoard(initializeBoard());
     setScore(0);
     setGameOver(false);
+    setWon(false);
   };
 
-  const getTileColor = (value: number): string => {
-    const colors: { [key: number]: string } = {
-      0: '#1a1a1a',
-      2: '#333',
-      4: '#444',
-      8: '#555',
-      16: '#666',
-      32: '#777',
-      64: '#888',
-      128: '#999',
-      256: '#aaa',
-      512: '#bbb',
-      1024: '#ccc',
-      2048: '#fff',
-    };
-    return colors[value] || '#fff';
+  const getTileStyle = (value: number): { bg: string; color: string } => {
+    if (value === 0) return { bg: '#111', color: 'transparent' };
+    if (value <= 4) return { bg: '#222', color: '#888' };
+    if (value <= 16) return { bg: '#333', color: '#aaa' };
+    if (value <= 64) return { bg: '#444', color: '#ccc' };
+    if (value <= 256) return { bg: '#666', color: '#fff' };
+    if (value <= 1024) return { bg: '#888', color: '#fff' };
+    return { bg: '#fff', color: '#000' };
   };
 
   return (
     <div className="game-container">
-      <h2>2048</h2>
       <div className="game-info">
-        <p>Score: {score}</p>
-        <p>Use Arrow Keys to Move</p>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '3rem' }}>
+          <div>
+            <p>Score</p>
+            <p className="score">{score}</p>
+          </div>
+          <div>
+            <p>Best</p>
+            <p className="score">{bestScore}</p>
+          </div>
+        </div>
       </div>
 
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: `repeat(${GRID_SIZE}, 80px)`,
-          gap: '10px',
-          margin: '20px auto',
+          gridTemplateColumns: `repeat(${GRID_SIZE}, ${CELL_SIZE}px)`,
+          gap: '4px',
+          margin: '0 auto',
           width: 'fit-content',
-          padding: '10px',
-          backgroundColor: '#000',
-          border: '2px solid white',
+          padding: '4px',
+          backgroundColor: '#0a0a0a',
+          border: '1px solid #222',
+          position: 'relative',
         }}
       >
         {board.map((row, i) =>
-          row.map((cell, j) => (
-            <div
-              key={`${i}-${j}`}
+          row.map((cell, j) => {
+            const style = getTileStyle(cell);
+            return (
+              <div
+                key={`${i}-${j}`}
+                style={{
+                  width: CELL_SIZE,
+                  height: CELL_SIZE,
+                  backgroundColor: style.bg,
+                  color: style.color,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: cell > 512 ? '1.25rem' : '1.5rem',
+                  fontWeight: '200',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                {cell !== 0 && cell}
+              </div>
+            );
+          })
+        )}
+
+        {/* Win/Game Over Overlay */}
+        {(gameOver || won) && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              backgroundColor: 'rgba(0, 0, 0, 0.9)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '1rem',
+            }}
+          >
+            <p
               style={{
-                width: '80px',
-                height: '80px',
-                backgroundColor: getTileColor(cell),
-                color: cell === 0 ? 'transparent' : cell >= 8 ? 'black' : 'white',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: cell > 512 ? '24px' : '32px',
-                fontWeight: 'bold',
-                border: '1px solid #444',
+                fontSize: '0.8rem',
+                letterSpacing: '3px',
+                textTransform: 'uppercase',
+                color: won ? '#fff' : '#666',
               }}
             >
-              {cell !== 0 && cell}
-            </div>
-          ))
+              {won ? 'You Win!' : 'Game Over'}
+            </p>
+            <p style={{ fontSize: '2rem', fontWeight: '200', color: '#fff' }}>
+              {score}
+            </p>
+          </div>
         )}
       </div>
 
-      {gameOver && (
-        <div>
-          <p style={{ color: 'white', textAlign: 'center' }}>Game Over!</p>
-          <button onClick={resetGame} className="game-button">
-            Play Again
-          </button>
-        </div>
-      )}
+      <div className="controls-info">
+        <span className="control-key"><kbd>↑</kbd> Up</span>
+        <span className="control-key"><kbd>↓</kbd> Down</span>
+        <span className="control-key"><kbd>←</kbd> Left</span>
+        <span className="control-key"><kbd>→</kbd> Right</span>
+      </div>
 
-      {!gameOver && (
-        <button onClick={resetGame} className="game-button">
-          Reset Game
-        </button>
-      )}
+      <button onClick={resetGame} className="game-button">
+        {gameOver ? 'Play Again' : 'New Game'}
+      </button>
     </div>
   );
 }
